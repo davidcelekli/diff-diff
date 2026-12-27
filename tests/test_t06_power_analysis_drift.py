@@ -262,7 +262,7 @@ class TestNotebookSurface:
         for needle in (
             "**`sigma`** is the standard deviation of the outcome across units within a group and",
             "removes the unit component twice",
-            "the same variance in the treated and the comparison group",
+            "the same variance in both groups and in all periods",
             "in data from before any treatment",
             "with two periods, the plain SD of the residuals is about 30% too small",
             "**`sigma` is the SD of the period-to-period noise**",

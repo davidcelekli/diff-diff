@@ -253,6 +253,13 @@ def test_the_warning_names_the_cohort_to_leave_out(growing):
     assert implied == pytest.approx(_twfe(panel[panel["first_treat"] != 2006]), abs=1e-10)
 
 
+def test_cohort_outside_the_observed_periods_raises(growing):
+    for panel in (growing[growing["period"] >= 4], growing[growing["period"] != 6]):
+        fit = CallawaySantAnna(**SETTINGS).fit(panel, **FIT)
+        with pytest.raises(ValueError, match="not one of the observed time periods"):
+            attgt_weights(fit, type="twfe")
+
+
 def test_weighted_fit_matches_the_weighted_regression(growing):
     panel = growing.assign(w=np.where(growing["first_treat"] == 3, 4.0, 1.0))
     fit = CallawaySantAnna(**SETTINGS).fit(
@@ -298,6 +305,29 @@ def test_mpdta(mpdta):
         ],
         surface="markdown",
     )
+
+
+def test_real_data_cells_on_mpdta(mpdta, monkeypatch):
+    # Run the notebook's own code on the offline panel and compare what it prints.
+    monkeypatch.setattr("diff_diff.load_mpdta", lambda *args, **kwargs: mpdta.copy())
+    nb = _read_notebook(NB)
+    cells = [c for c in nb["cells"] if c["cell_type"] == "code"]
+    namespace = {}
+    for cell in cells:
+        source = "".join(cell["source"])
+        if "plot_twfe_weights(" in source:
+            continue
+        out = io.StringIO()
+        with redirect_stdout(out):
+            exec(source, namespace)
+    committed = "".join("".join(o.get("text", "")) for o in cells[-1]["outputs"])
+    assert out.getvalue().split() == committed.split()
+
+    split = namespace["split_twfe"](namespace["cs_mpdta"], mpdta, namespace["mpdta_columns"])
+    row = split.loc["from the last period before adoption"]
+    assert row["post-treatment"] == pytest.approx(-0.0276, abs=5e-5)
+    assert row["pre-treatment"] == pytest.approx(-0.0089, abs=5e-5)
+    assert row["TWFE estimate"] == pytest.approx(-0.0365, abs=5e-5)
 
 
 def test_real_data_cells_skip_on_synthetic_fallback():
