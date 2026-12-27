@@ -7835,6 +7835,30 @@ class TestInteriorKnotsAtASharedDose:
         slope = res.dose_response_acrt.effects
         np.testing.assert_allclose(slope, slope[1], atol=1e-5)
 
+    @pytest.mark.parametrize("weight", [None, 1.0])
+    @pytest.mark.parametrize("num_knots", [0, 1])
+    def test_an_infinite_dose_is_refused(self, num_knots, weight):
+        """Also under a survey design, where the knots skip zero weights only."""
+        from diff_diff import SurveyDesign
+
+        dose = np.r_[1.25, 2.25, 3.25, 4.25, 5.25, np.inf, np.zeros(8)]
+        change = np.r_[1, 2, 3, 4, 5, 100, np.tile([-1.0, 1.0], 4)]
+        data = pd.DataFrame(
+            {
+                "unit": np.repeat(np.arange(14), 2),
+                "period": np.tile([1, 2], 14),
+                "dose": np.repeat(dose, 2),
+                "first_treat": np.repeat(np.where(dose > 0, 2, 0), 2),
+                "outcome": np.column_stack([np.zeros(14), change]).ravel(),
+                "w": 1.0,
+            }
+        )
+        kw = {} if weight is None else {"survey_design": SurveyDesign(weights="w")}
+        with pytest.raises(ValueError, match="infs or nans"):
+            ContinuousDiD(degree=1, num_knots=num_knots, dvals=np.array([5.25])).fit(
+                data, "outcome", "unit", "period", "first_treat", "dose", **kw
+            )
+
     def test_a_fractional_knot_count_is_refused(self):
         with pytest.raises(TypeError):
             self._fit(50, num_knots=1.9)

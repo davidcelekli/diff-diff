@@ -2201,10 +2201,11 @@ class ContinuousDiD(_ContinuousDiDAggregationMixin, BaseEstimator):
         usw_all = precomp.get("unit_survey_weights")
         if self.treatment_type != "discrete" and usw_all is not None:
             # Knots and default grid: units outside a subpopulation (weight 0)
-            # do not enter the fit, so their doses must not place them.
-            weighted = precomp["dose_vector"][
-                _modelled_dose_mask(precomp["dose_vector"], lowest_dose) & (usw_all > 0)
-            ]
+            # do not enter the fit, so their doses must not place them. An
+            # infinite dose with positive weight stays in: the knots refuse it.
+            weighted = precomp["dose_vector"][(precomp["dose_vector"] > 0) & (usw_all > 0)]
+            if lowest_dose is not None:
+                weighted = weighted[weighted - lowest_dose > SATURATED_TOL]
             if weighted.size:
                 modelled_doses = weighted
         levels: Optional[np.ndarray] = None
