@@ -7779,7 +7779,7 @@ Violation types:
 **Key implementation requirements:**
 
 *Assumption checks / warnings:*
-- Requires the outcome SD `sigma` (validated finite and ≥ 0): the SD of the outcome around its group-by-period mean, stable unit differences included. The factor `(1 - rho)` below removes the part that is stable within a unit, so an SD with the unit effects already removed must not be combined with a positive `rho`. Within-unit (serial) equicorrelation enters via `rho` (default 0). `simulate_power` / `simulate_mde` / `simulate_sample_size` have no `rho`, and their `sigma` is the `noise_sd` of the data generator: the noise per observation, without unit effects.
+- Requires the outcome SD `sigma` (validated finite and ≥ 0): the SD of the outcome around its group-by-period mean, stable unit differences included. The factor `(1 - rho)` below removes the within-unit covariance (for `rho > 0`, the part that is stable within a unit), so an SD with the unit effects already removed must not be combined with a positive `rho`. Within-unit (serial) equicorrelation enters via `rho` (default 0). `simulate_power` / `simulate_mde` / `simulate_sample_size` have no `rho`, and their `sigma` is the `noise_sd` of the data generator: the noise per observation, without unit effects.
 - The analytical methods validate `n_pre ≥ 1`, `n_post ≥ 1`, `rho ∈ [-1/(T-1), 1)`, positive group counts (`n_treated`, `n_control` > 0), and `treat_frac ∈ (0, 1)` — each raises `ValueError` on violation. The analytical path does **not** emit low-power / insufficient-sample warnings (those live only on the simulation path).
 - Survey / cluster design effects enter via the multiplicative `deff` parameter (default 1.0; `deff < 1` emits a `UserWarning`); there is no separate cluster-randomization parameter set.
 
@@ -7789,8 +7789,8 @@ Critical values use the **normal (z)** distribution (Bloom 1995), not t.
 
 Minimum detectable effect (MDE) — Bloom (1995), p.549:
 ```
-MDE = (z_{1-α/2} + z_{1-κ}) × SE(τ̂)        [two-sided]
-MDE = (z_{1-α}   + z_{1-κ}) × SE(τ̂)        [one-sided]
+MDE = (z_{1-α/2} + z_κ) × SE(τ̂)        [two-sided]
+MDE = (z_{1-α}   + z_κ) × SE(τ̂)        [one-sided]
 ```
 where κ is target power (typically 0.8) and z_q is the standard-normal quantile.
 
@@ -7834,7 +7834,7 @@ Power = 1 - Φ(z_{1-α/2} - |τ|/SE) + Φ(-z_{1-α/2} - |τ|/SE)
 (the lower-tail term is negligible but retained for exactness).
 
 Sample size for target power (treatment fraction f = n_T/n; allocation factor
-f(1-f), maximized at f = 1/2; M = z_{1-α/2 or 1-α} + z_{1-κ}):
+f(1-f), maximized at f = 1/2; M = z_{1-α/2 or 1-α} + z_κ):
 ```
 n = 2 M² σ² (1 - ρ) / ( δ² f(1-f) )                  [basic 2×2, m=r=1 case]
 n = M² σ² (1/m + 1/r)(1 - ρ) / ( δ² f(1-f) )         [panel]
