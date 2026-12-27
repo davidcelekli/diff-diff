@@ -253,6 +253,20 @@ def test_the_warning_names_the_cohort_to_leave_out(growing):
     assert implied == pytest.approx(_twfe(panel[panel["first_treat"] != 2006]), abs=1e-10)
 
 
+def test_pre_trend_moves_twfe_but_not_the_targets():
+    # Same effect everywhere, but one cohort is off trend in the first period.
+    panel = generate_staggered_data(**{**GROWING, "dynamic_effects": False})
+    shifted = panel.copy()
+    shifted.loc[(shifted["first_treat"] == 3) & (shifted["period"] == 0), "outcome"] += 5
+    before, after = (
+        {k: attgt_weights(fit, type=k).implied_att for k in KINDS}
+        for fit in (CallawaySantAnna(**SETTINGS).fit(p, **FIT) for p in (panel, shifted))
+    )
+    assert after["simple"] == pytest.approx(before["simple"], abs=1e-10)
+    assert after["overall"] == pytest.approx(before["overall"], abs=1e-10)
+    assert before["twfe"] - after["twfe"] > 0.5
+
+
 def test_cohort_outside_the_observed_periods_raises(growing):
     for panel in (growing[growing["period"] >= 4], growing[growing["period"] != 6]):
         fit = CallawaySantAnna(**SETTINGS).fit(panel, **FIT)
@@ -313,6 +327,7 @@ def test_real_data_cells_on_mpdta(mpdta, monkeypatch):
     nb = _read_notebook(NB)
     cells = [c for c in nb["cells"] if c["cell_type"] == "code"]
     namespace = {}
+    compared = 0
     for cell in cells:
         source = "".join(cell["source"])
         if "plot_twfe_weights(" in source:
@@ -320,8 +335,11 @@ def test_real_data_cells_on_mpdta(mpdta, monkeypatch):
         out = io.StringIO()
         with redirect_stdout(out):
             exec(source, namespace)
-    committed = "".join("".join(o.get("text", "")) for o in cells[-1]["outputs"])
-    assert out.getvalue().split() == committed.split()
+        if "mpdta" in source and out.getvalue():
+            committed = "".join("".join(o.get("text", "")) for o in cell["outputs"])
+            assert out.getvalue().split() == committed.split()
+            compared += 1
+    assert compared == 2
 
     split = namespace["split_twfe"](namespace["cs_mpdta"], mpdta, namespace["mpdta_columns"])
     row = split.loc["from the last period before adoption"]
